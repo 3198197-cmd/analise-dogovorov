@@ -69,16 +69,18 @@ tr:last-child td{border-bottom:0}
 .expired,.unknown{color:var(--red)} .expiring{color:var(--amber)} .active,.open{color:var(--green)} .future{color:var(--blue)} .terminated{color:var(--grey)}
 .warn{color:var(--amber);font-size:12.5px;white-space:nowrap}
 
-.axis,.bar{position:relative;height:20px;min-width:260px}
+.axis,.bar{position:relative;height:20px;min-width:210px}
+.tl{clip-path:inset(0)}
 th .axis{margin:8px 12px;height:18px;font-size:12px;font-variant-numeric:tabular-nums}
 .axis em{position:absolute;font-style:normal;transform:translateX(3px)}
 .axis em::before,.bar s{content:"";position:absolute;left:-3px;top:0;bottom:0;border-left:1px solid var(--line)}
-.bar s{left:auto;top:-10px;bottom:-10px;border-color:#e6ebee}
+.bar s{left:auto;top:-10px;bottom:-300px;border-color:#e6ebee}
 .bar i{position:absolute;top:5px;height:10px;border-radius:2px;background:var(--green-bar)}
 .bar i.expired{background:#c9736d}.bar i.expiring{background:var(--amber-bar)}.bar i.terminated{background:#a7b2b9}.bar i.future{background:#7d9ccc}
 .bar i.ext{background-image:repeating-linear-gradient(135deg,#ffffff70 0 3px,transparent 3px 7px)}
 .bar i.fade{-webkit-mask:linear-gradient(90deg,#000 60%,transparent);mask:linear-gradient(90deg,#000 60%,transparent)}
-.bar u{position:absolute;top:-10px;bottom:-10px;border-left:2px solid var(--ink)}
+.bar i.nostart{-webkit-mask:linear-gradient(90deg,transparent,#000 70%);mask:linear-gradient(90deg,transparent,#000 70%)}
+.bar u{position:absolute;top:-10px;bottom:-300px;border-left:2px solid var(--ink)}
 .legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 2px 0;color:var(--mute);font-size:12.5px}
 .legend i{display:inline-block;vertical-align:-1px;width:22px;height:10px;border-radius:2px;background:var(--green-bar);margin-right:6px}
 .legend i.ext{background-image:repeating-linear-gradient(135deg,#ffffff70 0 3px,transparent 3px 7px)}
@@ -202,7 +204,7 @@ function bar(c, s){
   if (c.end) {
     const from = c.start && c.start <= c.end ? c.start : (c.base_end && c.base_end < c.end ? c.base_end.slice(0,4) + "-01-01" : inYear);
     const cut = c.base_end && c.base_end < c.end && c.base_end > from ? c.base_end : null;
-    bars = cut ? seg(from, cut, "") + seg(cut, c.end, "ext") : seg(from, c.end, "");
+    bars = cut ? seg(from, cut, c.start ? "" : "nostart") + seg(cut, c.end, "ext") : seg(from, c.end, c.start ? "" : "nostart");
   } else if (c.status === "open") {
     const l = s.pos(c.start || reg.today); bars = `<i class="active fade" style="left:${l}%;right:0"></i>`;
   }
@@ -245,10 +247,10 @@ function render(){
   h += list.map(c => { const last = c.amendments.at(-1); const w = c.warnings.length + c.amendments.reduce((n, a) => n + a.warnings.length, 0);
     return `<tr data-id="${esc(c.id)}" class="${view.sel === c.id ? "sel" : ""}">
     <td><button class="name">${esc(c.counterparty)}</button>${c.note ? `<div class="sub">${esc(c.note)}</div>` : ""}${w ? `<div class="warn">${w} ${plural(w, "замечание", "замечания", "замечаний")}</div>` : ""}</td>
-    <td>${c.number ? "№ " + esc(c.number) : "без номера"}<div class="sub">${esc(c.title)}${c.date ? " от " + fmt(c.date) : ""}</div></td>
+    <td><span class="num">${c.number ? "№ " + esc(c.number) : "без номера"}</span><div class="sub">${esc(c.title)}${c.date ? " от " + fmt(c.date) : ""}</div></td>
     <td class="num">${fmt(c.start)}</td>
     <td class="num"><b>${fmt(c.end)}</b>${c.source !== "Договор" ? `<div class="sub">${esc(c.source)}</div>` : ""}</td>
-    <td>${left(c)}</td><td>${bar(c, s)}</td>
+    <td>${left(c)}</td><td class="tl">${bar(c, s)}</td>
     <td class="num">${c.amendments.length ? `${c.amendments.length}<div class="sub">${last.date ? "от " + fmt(last.date) : "без даты"}</div>` : "—"}</td></tr>`; }).join("");
   h += list.length ? "" : `<tr><td colspan="7" class="sub">Ничего не найдено. Измените поиск или выберите другое состояние.</td></tr>`;
   h += `</tbody></table></div><div class="legend"><span><i></i>срок по договору</span><span><i class="ext"></i>продлено</span><span><i class="now"></i>сегодня, ${fmt(reg.today)}</span></div>`;

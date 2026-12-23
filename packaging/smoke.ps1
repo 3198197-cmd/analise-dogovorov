@@ -31,13 +31,34 @@ foreach ($i in 1..40) {
   if ($title) { break }
 }
 if ($r.webview2 -and $title -ne "Реестр договоров") { throw "Окно программы не появилось (заголовок: '$title')" }
-# Интерфейс загрузился, если страница сама запросила анализ: программа сохраняет папку в настройках
-$port = (Get-NetTCPConnection -OwningProcess $p.Id -State Listen | Select-Object -First 1).LocalPort
-$html = (Invoke-WebRequest "http://127.0.0.1:$port/").Content
-if ($html -notmatch "Реестр договоров") { throw "Интерфейс не отвечает" }
-Start-Sleep 3
-$net = @(Get-NetTCPConnection -RemotePort $port -ErrorAction SilentlyContinue).Count
-Write-Host "::notice title=Проверка setup.exe::Окно: '$title', WebView2: $($r.webview2), соединений интерфейса: $net"
+# Страница внутри окна загрузилась и её скрипт обратился к программе
+$ui = $false
+foreach ($i in 1..30) {
+  $port = (Get-NetTCPConnection -OwningProcess $p.Id -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).LocalPort
+  if ($port) { $ui = (Invoke-RestMethod "http://127.0.0.1:$port/health").ui }
+  if ($ui) { break }
+  Start-Sleep 1
+}
+if (!$ui) { throw "Интерфейс в окне не загрузился" }
+
+# Кнопка «Выбрать папку…» открывает системный диалог
+$token = [regex]::Match((Invoke-WebRequest "http://127.0.0.1:$port/").Content, '"token": "([^"]+)"').Groups[1].Value
+$job = Start-Job { param($u, $t) Invoke-RestMethod $u -Method Post -Body '{}' -Headers @{ "X-Token" = $t } } -ArgumentList "http://127.0.0.1:$port/api/pick", $token
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$ae = [System.Windows.Automation.AutomationElement]
+$cond = [System.Windows.Automation.AndCondition]::new(
+  [System.Windows.Automation.PropertyCondition]::new($ae::ProcessIdProperty, $p.Id),
+  [System.Windows.Automation.PropertyCondition]::new($ae::ClassNameProperty, "#32770"))
+$dialog = $null
+foreach ($i in 1..20) {
+  Start-Sleep 1
+  $dialog = $ae::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
+  if (!$dialog) { $dialog = $ae::FromHandle($p.MainWindowHandle).FindFirst([System.Windows.Automation.TreeScope]::Children, $cond) }
+  if ($dialog) { break }
+}
+if (!$dialog) { throw "Диалог выбора папки не открылся: $(Receive-Job $job 2>&1 | Out-String)" }
+$job | Remove-Job -Force
+Write-Host "::notice title=Проверка setup.exe::Окно «$title» открыто, интерфейс загружен, диалог папки открывается, WebView2: $($r.webview2)"
 Stop-Process -Id $p.Id -Force
 
 $un = Start-Process (Join-Path $dir "unins000.exe") -ArgumentList "/VERYSILENT /NORESTART" -Wait -PassThru

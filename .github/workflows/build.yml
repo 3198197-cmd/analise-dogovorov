@@ -67,11 +67,6 @@ jobs:
       - name: Проверка установленной программы
         run: packaging/smoke.ps1
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: setup-build-${{ env.BUILD }}
-          path: dist/setup.exe
-
       - name: Публикация сборки
         run: |
           $notes = "Коммит $env:GITHUB_SHA, ветка $env:GITHUB_REF_NAME.`n`nСкачайте **setup.exe** и запустите. Права администратора не нужны."

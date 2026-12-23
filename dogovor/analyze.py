@@ -72,8 +72,11 @@ def _header(paras: list[str]) -> list[str]:
     """Абзацы до преамбулы («…именуемое в дальнейшем…»)."""
     for i, p in enumerate(paras[:15]):
         if re.search(r"именуем|в дальнейшем|далее\s*[-–—]", p, re.I):
-            # Шапка и преамбула могут оказаться в одном абзаце (частый случай для PDF)
-            return paras[:i] if i else [p[:300]]
+            # В PDF город и дата часто склеены с преамбулой: берём текст до названия
+            # стороны, чтобы не принять дату свидетельства ИП за дату договора.
+            starts = [m.start() for m in (_ORG.search(p), _IP.search(p)) if m]
+            lead = p[:min(starts)] if starts else ""
+            return paras[:i] + ([lead[:300]] if lead.strip() else [])
     return paras[:8]
 
 
@@ -423,7 +426,7 @@ def _one(paras: list[str], kind: str, idx: int, filename: str) -> Doc:
         doc.term = find_term(paras[idx:])
         doc.prolongation = find_prolongation(paras[idx:])
     else:
-        m = re.search(rf"соглашени\w*\s*{_NO}{_NUM}", htext, re.I)
+        m = re.search(rf"соглашени\w*(?:\s+об?\s+(?:(?!к\b)[\w]+\s+){{1,6}}?)?\s*{_NO}{_NUM}", htext, re.I)
         doc.number = _clean_num(m["num"]) if m else ""
         lead = " ".join(paras[idx:idx + 14])[:3000]
         span = _parent_ref(doc, lead)

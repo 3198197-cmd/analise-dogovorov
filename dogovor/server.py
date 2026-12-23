@@ -39,6 +39,7 @@ class AppState:
         self.progress = {"running": False, "done": 0, "total": 0, "file": ""}
         self.scanned = False
         self.last_seen = time.monotonic()
+        self.ui_ready = False
 
     def save(self):
         self.file.parent.mkdir(parents=True, exist_ok=True)
@@ -168,10 +169,13 @@ def make_server(state: AppState, host="127.0.0.1", port=0, *, public=False) -> t
                 return self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
             if url.path == "/favicon.ico":
                 return self._send(204, b"")
+            if url.path == "/health":  # для проверки сборки: страница открылась и опросила API
+                return self._json({"ui": state.ui_ready})
             if not self._auth(q):
                 return self._json({"error": "Нет доступа"}, 403)
             state.last_seen = time.monotonic()
             if url.path == "/api/state":
+                state.ui_ready = True
                 return self._json(state.full())
             if url.path in ("/api/export.xlsx", "/api/export.html"):
                 reg = state.registry()

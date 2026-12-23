@@ -108,7 +108,7 @@ def test_amendment_duration_and_termination():
     [d] = analyze(amendment("1. Продлить срок действия договора на 1 (один) год."))
     assert d.new_end.duration == (12, "m")
     [d] = analyze(amendment("1. Расторгнуть Договор № 15/2025 от 15.01.2025 с 31 октября 2025 г.", title="СОГЛАШЕНИЕ О РАСТОРЖЕНИИ"))
-    assert d.kind == AMENDMENT and d.terminated == D(2025, 10, 31)
+    assert d.kind == AMENDMENT and d.terminated == D(2025, 10, 31) and d.number == "1"
 
 
 def test_one_line_amendment_title():
@@ -137,3 +137,15 @@ def test_real_doc():
     assert (d.number, d.date, d.term.end) == ("", None, D(2025, 12, 31))
     assert "Дата документа не заполнена" in d.warnings and "Номер не заполнен" in d.warnings
     assert [p["name"] for p in d.parties] == ["ООО «Тайм Вояж»", "ООО «Сивью Трэвел»"]
+
+
+def test_date_glued_to_preamble():
+    ps = contract("3.1. Договор действует до 31.12.2025.")
+    ps[1:3] = [ps[1] + " " + ps[2]]
+    assert analyze(ps)[0].date == D(2025, 1, 15)
+
+
+def test_certificate_date_is_not_contract_date():
+    ps = contract("3.1. Договор действует до 31.12.2025.", date="«___» ________ 202__ г.")
+    ps[2] = "ИП Сидоров Пётр Ильич, свидетельство от 01.02.2010, именуемый в дальнейшем Исполнитель, и ООО «Альфа», именуемое в дальнейшем Заказчик"
+    assert analyze(ps)[0].date is None
