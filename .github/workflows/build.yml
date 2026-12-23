@@ -1,0 +1,80 @@
+name: Сборка setup.exe
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Сборки идут по одной, чтобы два запуска не получили один номер
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      # Номер = последняя удачная сборка + 1. Неудачные сборки номер не занимают:
+      # тег build-N создаётся только последним шагом.
+      - name: Номер сборки
+        run: |
+          $refs = gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/build-" --paginate --jq '.[].ref'
+          if ($LASTEXITCODE) { throw "Не удалось получить список сборок" }
+          $max = ($refs | ForEach-Object { if ($_ -match 'build-(\d+)$') { [int]$Matches[1] } } | Measure-Object -Maximum).Maximum
+          $n = [int]$max + 1
+          "BUILD=$n" >> $env:GITHUB_ENV
+          Set-Content dogovor/BUILD $n -NoNewline
+          "## Сборка № $n" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Зависимости
+        run: python -m pip install -r requirements-build.txt
+
+      - name: Тесты
+        run: |
+          python -m pytest -q --tb=short 2>&1 | Tee-Object log.txt
+          if ($LASTEXITCODE) { Write-Host "::error title=Тесты::$((Get-Content log.txt -Tail 40) -join '%0A')"; exit 1 }
+
+      - name: Программа (PyInstaller)
+        run: |
+          python -m PyInstaller packaging/app.spec --noconfirm 2>&1 | Tee-Object log.txt
+          if ($LASTEXITCODE) { Write-Host "::error title=PyInstaller::$((Get-Content log.txt -Tail 40) -join '%0A')"; exit 1 }
+
+      - name: Установщик (Inno Setup)
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DBuild=$env:BUILD" packaging\setup.iss 2>&1 | Tee-Object log.txt
+          if ($LASTEXITCODE) { Write-Host "::error title=Inno Setup::$((Get-Content log.txt -Tail 40) -join '%0A')"; exit 1 }
+
+      # Проверяется именно то, что получит пользователь: установка, анализ, окно
+      - name: Проверка установленной программы
+        run: packaging/smoke.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: setup-build-${{ env.BUILD }}
+          path: dist/setup.exe
+
+      - name: Публикация сборки
+        run: |
+          $notes = "Коммит $env:GITHUB_SHA, ветка $env:GITHUB_REF_NAME.`n`nСкачайте **setup.exe** и запустите. Права администратора не нужны."
+          gh release create "build-$env:BUILD" dist/setup.exe --target $env:GITHUB_SHA --title "Сборка № $env:BUILD" --notes $notes --latest
+          if ($LASTEXITCODE) { exit 1 }
+          Write-Host "::notice title=Готово::Сборка № $env:BUILD опубликована"

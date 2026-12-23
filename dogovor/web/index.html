@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Реестр договоров</title>
+<style>
+:root{
+  --bg:#eef1f3; --paper:#fff; --ink:#16232b; --mute:#55656f; --line:#d5dce1; --soft:#f5f7f8;
+  --brand:#0b5c6b; --brand-d:#084650; --tint:#e2eff1;
+  --red:#b3261e; --amber:#8f5400; --amber-bar:#d98a1f; --green:#22693f; --green-bar:#4b9a6c; --blue:#2f5fa8; --grey:#66757f;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.btn{border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:7px 14px;white-space:nowrap;text-decoration:none;color:inherit;display:inline-block}
+.btn:hover{border-color:var(--brand)}
+.btn.main{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.btn.main:hover{background:var(--brand-d)}
+.btn:disabled{opacity:.55;cursor:default}
+.field{border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:7px 10px;min-width:0}
+
+header{background:var(--brand);color:#fff;padding:12px 20px;display:flex;gap:10px 20px;align-items:center;flex-wrap:wrap}
+header h1{font-size:18px;font-weight:600;margin:0;white-space:nowrap}
+#folderForm{display:flex;gap:8px;flex:1 1 440px;max-width:900px}
+#folder{flex:1;border-color:transparent;color:var(--ink)}
+header .btn{border-color:#ffffff66;background:transparent;color:#fff}
+header .btn:hover{background:var(--brand-d)}
+header .btn.go{background:#fff;color:var(--brand-d);font-weight:600}
+header .btn.go:hover{background:var(--tint)}
+header :focus-visible{outline-color:#fff}
+#build{margin-left:auto;color:#cfe3e7;font-size:12px;white-space:nowrap}
+#progress{height:3px;background:#ffffff40}
+#progress i{display:block;height:100%;background:var(--amber-bar);width:0;transition:width .2s}
+
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr)}
+main.with-side{grid-template-columns:minmax(0,1fr) 400px}
+#content{min-width:0;overflow:auto;padding:16px 20px 32px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button{border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:6px 12px;display:flex;gap:8px;align-items:baseline}
+.tabs button b{font-size:16px;font-variant-numeric:tabular-nums}
+.tabs button:hover{border-color:var(--brand)}
+.tabs button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.tabs button[aria-pressed=true] b{color:#fff}
+.tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:12px}
+.tools label{color:var(--mute);display:flex;gap:6px;align-items:center}
+.tools label .field{color:var(--ink);max-width:240px}
+#q{flex:1 1 220px;max-width:360px}
+.tools .exp{margin-left:auto;display:flex;gap:8px}
+
+.box{background:var(--paper);border:1px solid var(--line);border-radius:8px;overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{position:sticky;top:0;text-align:left;font-weight:600;color:var(--mute);background:var(--soft);border-bottom:1px solid var(--line);padding:0;white-space:nowrap}
+th button,th span{display:block;background:none;border:0;padding:9px 12px;font-weight:600;width:100%;text-align:left}
+th button:hover{color:var(--brand)}
+td{padding:10px 12px;border-bottom:1px solid #e6ebee;vertical-align:top}
+#main tbody tr{cursor:pointer}
+#main tbody tr:hover{background:var(--soft)}
+#main tbody tr.sel{background:var(--tint)}
+tr:last-child td{border-bottom:0}
+.name{font-weight:600;background:none;border:0;padding:0;text-align:left}
+.sub{color:var(--mute);font-size:12.5px}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.st{font-weight:600;white-space:nowrap}
+.expired,.unknown{color:var(--red)} .expiring{color:var(--amber)} .active,.open{color:var(--green)} .future{color:var(--blue)} .terminated{color:var(--grey)}
+.warn{color:var(--amber);font-size:12.5px;white-space:nowrap}
+
+.axis,.bar{position:relative;height:20px;min-width:260px}
+th .axis{margin:8px 12px;height:18px;font-size:12px;font-variant-numeric:tabular-nums}
+.axis em{position:absolute;font-style:normal;transform:translateX(3px)}
+.axis em::before,.bar s{content:"";position:absolute;left:-3px;top:0;bottom:0;border-left:1px solid var(--line)}
+.bar s{left:auto;top:-10px;bottom:-10px;border-color:#e6ebee}
+.bar i{position:absolute;top:5px;height:10px;border-radius:2px;background:var(--green-bar)}
+.bar i.expired{background:#c9736d}.bar i.expiring{background:var(--amber-bar)}.bar i.terminated{background:#a7b2b9}.bar i.future{background:#7d9ccc}
+.bar i.ext{background-image:repeating-linear-gradient(135deg,#ffffff70 0 3px,transparent 3px 7px)}
+.bar i.fade{-webkit-mask:linear-gradient(90deg,#000 60%,transparent);mask:linear-gradient(90deg,#000 60%,transparent)}
+.bar u{position:absolute;top:-10px;bottom:-10px;border-left:2px solid var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 2px 0;color:var(--mute);font-size:12.5px}
+.legend i{display:inline-block;vertical-align:-1px;width:22px;height:10px;border-radius:2px;background:var(--green-bar);margin-right:6px}
+.legend i.ext{background-image:repeating-linear-gradient(135deg,#ffffff70 0 3px,transparent 3px 7px)}
+.legend i.now{width:0;height:14px;border-left:2px solid var(--ink);background:none;border-radius:0;vertical-align:-3px}
+
+h2{font-size:15px;margin:24px 0 8px}
+.empty{padding:56px 24px;text-align:center;color:var(--mute)}
+.empty strong{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+.empty p{margin:0 auto 18px;max-width:54ch}
+
+aside{border-left:1px solid var(--line);background:var(--paper);overflow:auto;padding:18px 20px 32px}
+aside header{all:unset;display:flex;gap:12px;justify-content:space-between;align-items:flex-start}
+aside h2{margin:0;font-size:17px;overflow-wrap:anywhere}
+aside h3{font-size:14px;margin:22px 0 6px}
+.x{border:0;background:none;font-size:22px;line-height:1;padding:2px 8px;border-radius:6px;color:var(--mute)}
+.x:hover{background:var(--bg)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:14px 0 0}
+dt{color:var(--mute)} dd{margin:0;overflow-wrap:anywhere}
+blockquote{margin:0;padding:10px 12px;background:var(--soft);border-radius:6px;overflow-wrap:anywhere}
+.notes{margin:14px 0 0;padding:10px 12px 10px 28px;background:#fdf3e2;border-radius:6px;color:#5e3a05}
+.am{border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-bottom:8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.small{padding:4px 10px;font-size:13px}
+.form label{display:block;margin-top:10px;color:var(--mute)}
+.form .field{display:block;width:100%;margin-top:4px;color:var(--ink)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:6px;max-width:80vw;box-shadow:0 4px 16px #0004}
+@media (max-width:1100px){
+  main.with-side{grid-template-columns:minmax(0,1fr)}
+  aside{position:fixed;right:0;top:0;bottom:0;width:min(400px,100vw);box-shadow:-6px 0 24px #0003;z-index:5}
+}
+@media (max-width:640px){header,#content{padding-left:12px;padding-right:12px} #folderForm{flex-wrap:wrap;flex-basis:100%} #folder{flex-basis:100%} .tools .exp{margin-left:0} #build{margin-left:0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{header,.tools,aside,.x{display:none!important} body{background:#fff} #content{overflow:visible} main{display:block}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Реестр договоров</h1>
+  <form id="folderForm">
+    <input id="folder" class="field" aria-label="Папка с договорами" placeholder="Путь к папке с договорами" spellcheck="false" autocomplete="off">
+    <button type="button" class="btn" id="pick">Выбрать папку…</button>
+    <button class="btn go" id="scan">Анализировать</button>
+  </form>
+  <span id="build"></span>
+</header>
+<div id="progress" hidden><i></i></div>
+<main>
+  <div id="content"></div>
+  <aside id="side" hidden aria-label="Карточка договора"></aside>
+</main>
+<div id="toast" role="status" hidden></div>
+<script>
+"use strict";
+const BOOT = /*BOOT*/null;
+const SNAP = !!BOOT.snapshot;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = s => s ? s.split("-").reverse().join(".") : "—";
+const ORDER = ["expiring","expired","active","future","open","terminated","unknown"];
+const TAB = {expiring:"Истекают",expired:"Истекли",active:"Действуют",future:"Не начались",open:"Без даты окончания",terminated:"Расторгнуты",unknown:"Срок не определён"};
+let reg = BOOT.registry || null, progress = {running:false}, error = "";
+let view = {tab:"all", q:"", sort:"end", dir:1, sel:null};
+
+const plural = (n, a, b, c) => { const t = Math.abs(n) % 100, u = t % 10; return t > 10 && t < 20 ? c : u === 1 ? a : u > 1 && u < 5 ? b : c; };
+const days = n => `${n} ${plural(n, "день", "дня", "дней")}`;
+
+let toastTimer;
+function toast(msg){ const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 5000); }
+
+async function api(path, body){
+  const r = await fetch("/api/" + path, {method: body ? "POST" : "GET", headers: {"X-Token": BOOT.token, "Content-Type": "application/json"}, body: body && JSON.stringify(body)});
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || "Ошибка программы");
+  return d;
+}
+function apply(s){
+  progress = s.progress; error = s.error;
+  if (!progress.running) reg = s.registry;
+  if (s.folder && document.activeElement !== $("#folder") && !$("#folder").value) $("#folder").value = s.folder;
+  if (!progress.running || !reg) render();
+  drawProgress();
+  if (progress.running) setTimeout(poll, 250);
+}
+async function poll(){ try { apply(await api("state")); } catch(e) { toast("Программа не отвечает. Перезапустите её"); } }
+async function act(path, body, ok){ try { apply(await api(path, body)); if (ok) toast(ok); } catch(e) { toast(e.message); } }
+
+function drawProgress(){
+  $("#progress").hidden = !progress.running;
+  $("#progress i").style.width = (progress.total ? 100 * progress.done / progress.total : 3) + "%";
+  $("#scan").disabled = $("#pick").disabled = progress.running;
+  $("#scan").textContent = progress.running ? `Читаю ${progress.done} из ${progress.total}` : reg ? "Обновить" : "Анализировать";
+}
+
+function rows(){
+  const q = view.q.trim().toLowerCase();
+  const list = reg.contracts.filter(c => (view.tab === "all" || c.status === view.tab) &&
+    (!q || [c.counterparty, c.number, c.title, c.id, c.note, ...c.amendments.map(a => a.number + " " + a.file)].join(" ").toLowerCase().includes(q)));
+  const key = {name: c => c.counterparty.toLowerCase(), number: c => c.number || "\uffff", start: c => c.start || "9999", end: c => c.end || "9999", ams: c => c.amendments.length}[view.sort];
+  return list.sort((a, b) => { const x = key(a), y = key(b); return (typeof x === "string" ? x.localeCompare(y, "ru", {numeric:true}) : x - y) * view.dir; });
+}
+
+/* Общая шкала времени для всех строк */
+function scale(){
+  const y = new Date(reg.today).getFullYear();
+  let lo = y, hi = y;
+  for (const c of reg.contracts) {
+    if (c.end) { hi = Math.max(hi, +c.end.slice(0,4)); lo = Math.min(lo, +c.end.slice(0,4)); }
+    if (c.start) { lo = Math.min(lo, +c.start.slice(0,4)); hi = Math.max(hi, +c.start.slice(0,4)); }
+  }
+  lo = Math.max(lo, y - 3); hi = Math.min(hi, y + 4);
+  const a = Date.UTC(lo, 0, 1), b = Date.UTC(hi + 1, 0, 1);
+  const pos = s => Math.max(0, Math.min(100, 100 * (Date.parse(s) - a) / (b - a)));
+  const years = []; for (let i = lo; i <= hi; i++) years.push([i, pos(i + "-01-01")]);
+  return {pos, years, today: pos(reg.today)};
+}
+function bar(c, s){
+  const grid = s.years.slice(1).map(([, p]) => `<s style="left:${p}%"></s>`).join("");
+  const seg = (from, to, cls) => { const l = s.pos(from), w = Math.max(.8, s.pos(to) - l); return `<i class="${c.status} ${cls}" style="left:${l}%;width:${w}%"></i>`; };
+  let bars = "";
+  const inYear = c.end ? c.end.slice(0,4) + "-01-01" : null;
+  if (c.end) {
+    const from = c.start && c.start <= c.end ? c.start : (c.base_end && c.base_end < c.end ? c.base_end.slice(0,4) + "-01-01" : inYear);
+    const cut = c.base_end && c.base_end < c.end && c.base_end > from ? c.base_end : null;
+    bars = cut ? seg(from, cut, "") + seg(cut, c.end, "ext") : seg(from, c.end, "");
+  } else if (c.status === "open") {
+    const l = s.pos(c.start || reg.today); bars = `<i class="active fade" style="left:${l}%;right:0"></i>`;
+  }
+  return `<div class="bar">${grid}${bars}<u style="left:${s.today}%"></u></div>`;
+}
+function left(c){
+  const name = esc(reg.statuses[c.status]);
+  let sub = "";
+  if (c.status === "expired") sub = days(-c.days) + " назад";
+  else if (c.status === "expiring") sub = c.days === 0 ? "сегодня" : "через " + days(c.days);
+  else if (c.status === "active") sub = "ещё " + days(c.days);
+  else if (c.status === "open") sub = c.kind === "indefinite" ? "бессрочный" : "до исполнения обязательств";
+  return `<span class="st ${c.status}">${name}</span><div class="sub num">${sub}</div>`;
+}
+
+function render(){
+  const box = $("#content"), focused = document.activeElement?.id, caret = $("#q")?.selectionStart;
+  if (progress.running && !reg) { box.innerHTML = `<div class="empty"><strong>Читаю договоры</strong><p>${esc(progress.file)}</p></div>`; return; }
+  if (error) { box.innerHTML = `<div class="empty"><strong>Анализ не завершён</strong><p>${esc(error)}</p></div>`; return; }
+  if (!reg) {
+    box.innerHTML = `<div class="empty"><strong>Укажите папку с договорами</strong><p>Программа прочитает файлы Word, RTF и PDF вместе с вложенными папками, найдёт сроки действия договоров и дополнительных соглашений и составит реестр. Файлы не изменяются и никуда не отправляются.</p></div>`;
+    closeSide(); return;
+  }
+  if (!reg.contracts.length && !reg.orphans.length && !reg.unread.length) {
+    box.innerHTML = `<div class="empty"><strong>В папке нет договоров</strong><p>Подходят файлы DOC, DOCX, RTF и PDF. Выберите другую папку.</p></div>`; closeSide(); return;
+  }
+  const cnt = {}; reg.contracts.forEach(c => cnt[c.status] = (cnt[c.status] || 0) + 1);
+  if (view.tab !== "all" && !cnt[view.tab]) view.tab = "all";
+  const tab = (k, t, n) => `<button data-tab="${k}" aria-pressed="${view.tab === k}"><b class="${k}">${n}</b>${t}</button>`;
+  const s = scale(), list = rows();
+  const th = (k, t) => `<th aria-sort="${view.sort === k ? (view.dir > 0 ? "ascending" : "descending") : "none"}"><button data-sort="${k}">${t}${view.sort === k ? (view.dir > 0 ? " ↑" : " ↓") : ""}</button></th>`;
+  const thr = [...new Set([14, 30, 60, 90, reg.threshold])].sort((a, b) => a - b);
+  let h = `<div class="tabs">${tab("all", "Все договоры", reg.contracts.length)}${ORDER.filter(k => cnt[k]).map(k => tab(k, TAB[k], cnt[k])).join("")}</div>
+  <div class="tools"><input id="q" class="field" type="search" placeholder="Контрагент, номер, файл" aria-label="Поиск" value="${esc(view.q)}">` +
+  (SNAP ? `<span class="sub">Состояние на ${fmt(reg.today)}</span></div>` :
+  `<label>Предупреждать за <select id="thr" class="field">${thr.map(d => `<option value="${d}" ${d === reg.threshold ? "selected" : ""}>${days(d)}</option>`).join("")}</select></label>
+   <label>Наша организация <select id="own" class="field"><option value="">не определена</option>${reg.parties.map(p => `<option value="${esc(p.key)}" ${p.key === reg.own ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
+   <span class="exp"><a class="btn" href="/api/export.xlsx?token=${BOOT.token}">Сохранить в Excel</a><a class="btn" href="/api/export.html?token=${BOOT.token}">Сохранить в HTML</a></span></div>`);
+  h += `<div class="box"><table id="main"><thead><tr>${th("name","Контрагент")}${th("number","Договор")}${th("start","Начало")}${th("end","Окончание")}<th><span>Состояние</span></th><th><div class="axis" aria-label="Шкала сроков">${s.years.map(([y, p]) => `<em style="left:${p}%">${y}</em>`).join("")}</div></th>${th("ams","Доп. согл.")}</tr></thead><tbody>`;
+  h += list.map(c => { const last = c.amendments.at(-1); const w = c.warnings.length + c.amendments.reduce((n, a) => n + a.warnings.length, 0);
+    return `<tr data-id="${esc(c.id)}" class="${view.sel === c.id ? "sel" : ""}">
+    <td><button class="name">${esc(c.counterparty)}</button>${c.note ? `<div class="sub">${esc(c.note)}</div>` : ""}${w ? `<div class="warn">${w} ${plural(w, "замечание", "замечания", "замечаний")}</div>` : ""}</td>
+    <td>${c.number ? "№ " + esc(c.number) : "без номера"}<div class="sub">${esc(c.title)}${c.date ? " от " + fmt(c.date) : ""}</div></td>
+    <td class="num">${fmt(c.start)}</td>
+    <td class="num"><b>${fmt(c.end)}</b>${c.source !== "Договор" ? `<div class="sub">${esc(c.source)}</div>` : ""}</td>
+    <td>${left(c)}</td><td>${bar(c, s)}</td>
+    <td class="num">${c.amendments.length ? `${c.amendments.length}<div class="sub">${last.date ? "от " + fmt(last.date) : "без даты"}</div>` : "—"}</td></tr>`; }).join("");
+  h += list.length ? "" : `<tr><td colspan="7" class="sub">Ничего не найдено. Измените поиск или выберите другое состояние.</td></tr>`;
+  h += `</tbody></table></div><div class="legend"><span><i></i>срок по договору</span><span><i class="ext"></i>продлено</span><span><i class="now"></i>сегодня, ${fmt(reg.today)}</span></div>`;
+  if (reg.orphans.length) {
+    h += `<h2>Доп. соглашения без договора</h2><div class="box"><table><thead><tr><th><span>Соглашение</span></th><th><span>К договору</span></th><th><span>Новый срок</span></th><th><span>Файл</span></th>${SNAP ? "" : "<th><span>Привязать к договору</span></th>"}</tr></thead><tbody>` +
+    reg.orphans.map(a => `<tr><td>№ ${esc(a.number || "—")}<div class="sub">${a.date ? "от " + fmt(a.date) : "без даты"}</div></td><td>${a.parent_number ? "№ " + esc(a.parent_number) : "номер не указан"}${a.parent_date ? `<div class="sub">от ${fmt(a.parent_date)}</div>` : ""}</td><td>${esc(a.quote ? a.quote.slice(0, 160) : "—")}</td><td>${fileLink(a.id)}</td>${SNAP ? "" : `<td>${linkSelect(a.id, "")}</td>`}</tr>`).join("") + `</tbody></table></div>`;
+  }
+  if (reg.unread.length) {
+    h += `<h2>Не вошли в реестр</h2><div class="box"><table><thead><tr><th><span>Файл</span></th><th><span>Причина</span></th></tr></thead><tbody>` +
+      reg.unread.map(u => `<tr><td>${fileLink(u.id)}</td><td>${esc(u.reason)}</td></tr>`).join("") + `</tbody></table></div>`;
+  }
+  box.innerHTML = h;
+  if (focused && $("#" + focused) && box.contains($("#" + focused))) { $("#" + focused).focus(); if (focused === "q") $("#q").setSelectionRange(caret, caret); }
+  drawSide();
+}
+const fileLink = id => SNAP ? esc(id) : `<button class="btn small" data-open="${esc(id)}" title="Открыть файл" style="white-space:normal;text-align:left">${esc(id)}</button>`;
+const linkSelect = (id, cur) => `<select class="field" data-link="${esc(id)}" aria-label="Договор для доп. соглашения" style="max-width:260px"><option value="">Выберите договор</option>${reg.contracts.map(c => `<option value="${esc(c.id)}" ${c.id === cur ? "selected" : ""}>${esc(c.counterparty)} ${c.number ? "№ " + esc(c.number) : "(" + esc(c.file) + ")"}</option>`).join("")}</select>`;
+
+function closeSide(){ view.sel = null; $("#side").hidden = true; $("main").classList.remove("with-side"); document.querySelectorAll("tr.sel").forEach(r => r.classList.remove("sel")); }
+function drawSide(){
+  const c = reg.contracts.find(c => c.id === view.sel);
+  if (!c) return closeSide();
+  $("main").classList.add("with-side"); const el = $("#side"); el.hidden = false;
+  const p = c.prolongation;
+  el.innerHTML = `<header><h2>${esc(c.counterparty)}</h2><button class="x" data-close aria-label="Закрыть карточку">×</button></header>
+  <dl><dt>Договор</dt><dd>${esc(c.title)} ${c.number ? "№ " + esc(c.number) : "без номера"}${c.date ? " от " + fmt(c.date) : ""}</dd>
+  ${c.parties.map(x => `<dt>${esc(x.role || "Сторона")}</dt><dd>${esc(x.name)}</dd>`).join("")}
+  <dt>Начало</dt><dd>${fmt(c.start)}</dd><dt>По договору до</dt><dd>${fmt(c.base_end)}</dd>
+  <dt>Итоговый срок</dt><dd><b>${c.end ? fmt(c.end) : esc(reg.statuses[c.status])}</b> <span class="sub">${esc(c.source)}</span></dd>
+  ${p?.deadline ? `<dt>Отказаться до</dt><dd>${fmt(p.deadline)}</dd>` : ""}<dt>Файл</dt><dd>${esc(c.id)}</dd></dl>
+  ${SNAP ? "" : `<div class="row"><button class="btn small" data-open="${esc(c.id)}">Открыть договор</button><button class="btn small" data-reveal="${esc(c.id)}">Показать в папке</button></div>`}
+  ${c.warnings.length ? `<ul class="notes">${c.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
+  <h3>Пункт о сроке</h3>${c.quote ? `<blockquote>${esc(c.quote)}</blockquote>` : `<p class="sub">В тексте не найден.</p>`}
+  ${p ? `<h3>Автопродление</h3><blockquote>${esc(p.quote)}</blockquote>` : ""}
+  <h3>Дополнительные соглашения</h3>${c.amendments.length ? c.amendments.map(a => `<div class="am"><b>№ ${esc(a.number || "—")}</b> ${a.date ? "от " + fmt(a.date) : ""}
+    <div>${esc(a.effect)}${a.result_end ? ": до " + fmt(a.result_end) : ""}</div>
+    <div class="sub">Срок соглашения: ${a.own_end ? "до " + fmt(a.own_end) : a.follows ? "до окончания договора" : "отдельно не указан"}</div>
+    ${a.quote ? `<div class="sub">«${esc(a.quote)}»</div>` : ""}${a.warnings.map(w => `<div class="warn" style="white-space:normal">${esc(w)}</div>`).join("")}
+    ${SNAP ? `<div class="sub">${esc(a.id)}</div>` : `<div class="row">${a.embedded ? `<span class="sub">в файле договора</span>` : `<button class="btn small" data-open="${esc(a.id)}">Открыть</button><button class="btn small" data-unlink="${esc(a.id)}">Отвязать</button>`}</div>`}</div>`).join("") : `<p class="sub">Не найдены.</p>`}
+  ${SNAP ? (c.note ? `<h3>Примечание</h3><p>${esc(c.note)}</p>` : "") : `<h3>Исправить вручную</h3><form class="form" id="ovr"><label>Срок действия до<input class="field" type="date" name="end" value="${c.manual ? c.end : ""}"></label>
+  <label>Примечание<textarea class="field" name="note" rows="2">${esc(c.note)}</textarea></label><div class="row"><button class="btn main">Сохранить</button>${c.manual ? `<button type="button" class="btn" data-reset>Вернуть срок из документов</button>` : ""}</div></form>`}`;
+}
+function select(id){ view.sel = id; document.querySelectorAll("#main tr[data-id]").forEach(r => r.classList.toggle("sel", r.dataset.id === id)); drawSide(); $("#side").scrollTop = 0; }
+
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-tab],[data-sort],[data-open],[data-reveal],[data-close],[data-unlink],[data-reset],tr[data-id]");
+  if (!t) return;
+  const d = t.dataset;
+  if (d.tab) { view.tab = d.tab; render(); }
+  else if (d.sort) { view.dir = view.sort === d.sort ? -view.dir : 1; view.sort = d.sort; render(); }
+  else if (d.open || d.reveal) { try { await api("open", {id: d.open || d.reveal, reveal: !!d.reveal}); } catch(x) { toast(x.message); } }
+  else if ("close" in d) closeSide();
+  else if (d.unlink) act("override", {id: d.unlink, link: "none"}, "Соглашение отвязано. Оно внизу реестра");
+  else if ("reset" in d) act("override", {id: view.sel, end: ""}, "Срок снова берётся из документов");
+  else if (d.id) select(d.id);
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeSide(); });
+document.addEventListener("input", e => { if (e.target.id === "q") { view.q = e.target.value; render(); } });
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.id === "thr") act("settings", {threshold: +t.value});
+  else if (t.id === "own") act("settings", {own: t.value});
+  else if (t.dataset.link) act("override", {id: t.dataset.link, link: t.value}, "Соглашение привязано к договору");
+});
+document.addEventListener("submit", e => {
+  e.preventDefault();
+  if (e.target.id === "ovr") { const f = e.target; act("override", {id: view.sel, end: f.end.value, note: f.note.value}, "Сохранено"); }
+  else if (e.target.id === "folderForm") { closeSide(); act("scan", {folder: $("#folder").value}); }
+});
+$("#pick").onclick = async () => { try { const {folder} = await api("pick", {}); if (folder) { $("#folder").value = folder; closeSide(); act("scan", {folder}); } } catch(e) { toast(e.message); } };
+
+if (SNAP) { $("#folderForm").hidden = true; render(); }
+else { $("#build").textContent = BOOT.build === "dev" ? "" : "Сборка " + BOOT.build; $("#pick").hidden = !BOOT.canPick; poll(); setInterval(() => { if (!progress.running) api("state").then(s => { if (reg && s.registry && s.registry.today !== reg.today) apply(s); }).catch(() => {}); }, 30000); }
+</script>
+</body>
+</html>
